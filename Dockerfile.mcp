@@ -3,7 +3,7 @@
 
 # ── Stage 1: Build Native Modules & TS (Wolfi) ────────────────
 FROM cgr.dev/chainguard/wolfi-base:latest AS mcpbuild
-RUN apk add --no-cache nodejs-22 npm python3 make g++
+RUN apk add --no-cache nodejs-22 npm python3 build-base
 WORKDIR /app/mcp-server
 COPY mcp-server/package.json mcp-server/package-lock.json* ./
 RUN npm ci || npm install
