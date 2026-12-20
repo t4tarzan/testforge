@@ -1,0 +1,7 @@
+# Documented OSV-Scanner policy for TestForge (hub3-t4tarzan)
+# Fails CI on any new or unacknowledged CVE.
+
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-06-01
+reason = "Dev-only esbuild <=0.24.2 nested inside drizzle-kit CLI; never bundled into dist/ or shipped in the Wolfi Cloud Run runtime container."

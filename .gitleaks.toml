@@ -1,0 +1,16 @@
+# Scoped Gitleaks allowlist for deliberate vulnerable-code test fixtures & docs examples.
+# Real secrets anywhere else in the repository will still fail CI.
+
+title = "TestForge Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow intentional synthetic vulnerability fixtures and documentation examples"
+paths = [
+  '''^mcp-server/tests/fixtures/''',
+  '''^mcp-server/tests/analyzers\.test\.ts$''',
+  '''^src/data/seedData\.ts$''',
+  '''^src/pages/Docs\.tsx$''',
+]

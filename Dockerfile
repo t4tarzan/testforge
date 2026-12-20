@@ -1,30 +1,23 @@
-# Self-contained TestForge image: web SPA (Vite dist) + MCP server (Fastify) in one
-# container. webapp-server.cjs serves dist on :9991 and proxies /api → 127.0.0.1:9990 (MCP).
-# Build stages install python3/make/g++ for native modules (better-sqlite3 via node-gyp).
-FROM node:20-slim AS webbuild
+# TestForge Web — Chainguard Wolfi Distroless Container (Zero/Minimal OS CVEs)
+# Runs as nonroot (65532), binds 0.0.0.0:$PORT, exposes /healthz, supports STAGING_PIN gate.
+
+# ── Stage 1: Build SPA (Wolfi Node Dev) ───────────────────────
+FROM cgr.dev/chainguard/node:latest-dev AS webbuild
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-COPY package*.json ./
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci
-COPY . .
+COPY --chown=node:node . .
 RUN npm run build
 
-FROM node:20-slim AS mcpbuild
-WORKDIR /app/mcp-server
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-COPY mcp-server/package*.json ./
-RUN npm ci
-COPY mcp-server/ ./
-RUN npm run build && npm ci --omit=dev
-
-FROM node:20-slim
+# ── Stage 2: Distroless Runtime (Wolfi Node, nonroot) ─────────
+FROM cgr.dev/chainguard/node:latest
 WORKDIR /app
+ENV NODE_ENV=production \
+    PORT=8080 \
+    TESTFORGE_DIST_DIR=/app/dist
+
 COPY --from=webbuild /app/dist ./dist
-COPY --from=mcpbuild /app/mcp-server/dist ./mcp-server/dist
-COPY --from=mcpbuild /app/mcp-server/node_modules ./mcp-server/node_modules
 COPY webapp-server.cjs ./webapp-server.cjs
-ENV TESTFORGE_WEB_PORT=9991 TESTFORGE_MCP_PORT=9990
-EXPOSE 9991
-CMD ["sh", "-c", "node mcp-server/dist/index.js & node webapp-server.cjs"]
+
+EXPOSE 8080
+ENTRYPOINT ["node", "/app/webapp-server.cjs"]
