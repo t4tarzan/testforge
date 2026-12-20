@@ -3,16 +3,16 @@
 
 # ── Stage 1: Build Native Modules & TS (Wolfi) ────────────────
 FROM cgr.dev/chainguard/wolfi-base:latest AS mcpbuild
-RUN apk add --no-cache nodejs-22 npm python3 build-base
+RUN apk add --no-cache nodejs-24 npm python3 build-base
 WORKDIR /app/mcp-server
 COPY mcp-server/package.json mcp-server/package-lock.json* ./
 RUN npm ci || npm install
 COPY mcp-server/ ./
 RUN npm run build && npm prune --omit=dev
 
-# ── Stage 2: Minimal Runtime (Wolfi, nonroot) ─────────────────
+# ── Stage 2: Minimal Runtime (Wolfi + nodejs-24 only, no npm, nonroot) ────────
 FROM cgr.dev/chainguard/wolfi-base:latest
-RUN apk add --no-cache nodejs-22 git ca-certificates libstdc++ \
+RUN apk add --no-cache nodejs-24 git ca-certificates libstdc++ \
     && mkdir -p /app /tmp/testforge \
     && chown -R 65532:65532 /app /tmp/testforge
 

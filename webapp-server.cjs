@@ -22,6 +22,7 @@ const COOKIE_NAME = 'tf_hub3_gate';
 const SESSION_TTL_SEC = 86400; // 24h
 const RATE_WINDOW_MS = 10 * 60 * 1000; // 10 min
 const RATE_MAX_FAILURES = 10;
+const RATE_MAX_ENTRIES = 10_000;
 
 // Derive an HMAC signing key without ever storing or exposing raw STAGING_PIN
 const HMAC_KEY = PIN_GATE_ENABLED
@@ -32,6 +33,14 @@ const EXPECTED_PIN_HASH = PIN_GATE_ENABLED
   : null;
 
 const failedAttempts = new Map(); // ip -> { count, resetAt }
+
+// Periodic eviction so distributed scanners cannot grow failedAttempts unbounded
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of failedAttempts) {
+    if (now > entry.resetAt) failedAttempts.delete(ip);
+  }
+}, 5 * 60 * 1000).unref();
 
 const PROXY = [
   '/clone-and-analyze', '/analyze', '/generate-and-run', '/simulate',
@@ -58,8 +67,13 @@ function logJson(level, msg, extra = {}) {
 }
 
 function getClientIp(req) {
+  // Cloud Run / GCP LB appends the true client IP as the right-most X-Forwarded-For entry;
+  // left-most entries can be spoofed by callers.
   const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.length > 0) return xff.split(',')[0].trim();
+  if (typeof xff === 'string' && xff.length > 0) {
+    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   return req.socket?.remoteAddress || 'unknown';
 }
 
@@ -78,6 +92,10 @@ function recordFailure(ip) {
   const now = Date.now();
   const entry = failedAttempts.get(ip);
   if (!entry || now > entry.resetAt) {
+    if (failedAttempts.size >= RATE_MAX_ENTRIES) {
+      const oldestKey = failedAttempts.keys().next().value;
+      if (oldestKey !== undefined) failedAttempts.delete(oldestKey);
+    }
     failedAttempts.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
   } else {
     entry.count += 1;
