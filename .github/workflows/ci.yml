@@ -60,7 +60,7 @@ jobs:
 
   e2e:
     name: Playwright (preview URL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Vercel deploys per-PR previews; we Playwright against them.
     #
     # Vercel Deployment Protection (SSO) gates the previews — the

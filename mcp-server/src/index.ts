@@ -74,10 +74,9 @@ const PKG_VERSION: string = (() => {
   }
 })();
 
-// 33221 is the default. It's high enough to avoid common dev-server clashes
-// (3001/3000/5173/8080) and conflicts on developer machines that run a lot
-// of services. Override with TESTFORGE_MCP_PORT=… if needed.
-const PORT = Number(process.env.TESTFORGE_MCP_PORT) || 33221;
+// 33221 is the default locally; Cloud Run injects PORT (usually 8080).
+// Override locally with TESTFORGE_MCP_PORT=… if needed.
+const PORT = Number(process.env.PORT || process.env.TESTFORGE_MCP_PORT) || 33221;
 // Bind host. Defaults to 0.0.0.0 (managed/docker deploys need the wildcard so
 // the container is reachable). The native hub sets TESTFORGE_MCP_HOST=127.0.0.1
 // so the MCP listens loopback-only and coexists with the Tailscale Serve proxy

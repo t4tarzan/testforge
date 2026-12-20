@@ -1,30 +1,28 @@
-# Self-contained TestForge image: web SPA (Vite dist) + MCP server (Fastify) in one
-# container. webapp-server.cjs serves dist on :9991 and proxies /api → 127.0.0.1:9990 (MCP).
-# Build stages install python3/make/g++ for native modules (better-sqlite3 via node-gyp).
-FROM node:20-slim AS webbuild
+# TestForge Web — Chainguard Wolfi Minimal Runtime (No npm, no node-gyp, nonroot 65532)
+# Binds 0.0.0.0:$PORT, exposes /healthz, enforces Secret Manager STAGING_PIN gate.
+
+# ── Stage 1: Build SPA (Wolfi Node Dev) ───────────────────────
+FROM cgr.dev/chainguard/node:latest-dev AS webbuild
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-COPY package*.json ./
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci
-COPY . .
+COPY --chown=node:node . .
 RUN npm run build
 
-FROM node:20-slim AS mcpbuild
-WORKDIR /app/mcp-server
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-COPY mcp-server/package*.json ./
-RUN npm ci
-COPY mcp-server/ ./
-RUN npm run build && npm ci --omit=dev
+# ── Stage 2: Minimal Runtime (Wolfi + nodejs-24 only, no npm/node-gyp, nonroot) ─
+FROM cgr.dev/chainguard/wolfi-base:latest
+RUN apk add --no-cache nodejs-24 ca-certificates \
+    && mkdir -p /app \
+    && chown -R 65532:65532 /app
 
-FROM node:20-slim
 WORKDIR /app
-COPY --from=webbuild /app/dist ./dist
-COPY --from=mcpbuild /app/mcp-server/dist ./mcp-server/dist
-COPY --from=mcpbuild /app/mcp-server/node_modules ./mcp-server/node_modules
-COPY webapp-server.cjs ./webapp-server.cjs
-ENV TESTFORGE_WEB_PORT=9991 TESTFORGE_MCP_PORT=9990
-EXPOSE 9991
-CMD ["sh", "-c", "node mcp-server/dist/index.js & node webapp-server.cjs"]
+ENV NODE_ENV=production \
+    PORT=8080 \
+    TESTFORGE_DIST_DIR=/app/dist
+
+COPY --from=webbuild --chown=65532:65532 /app/dist ./dist
+COPY --chown=65532:65532 webapp-server.cjs ./webapp-server.cjs
+
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["node", "/app/webapp-server.cjs"]
